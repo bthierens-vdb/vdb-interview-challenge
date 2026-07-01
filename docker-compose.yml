@@ -1,18 +1,5 @@
 # delete this file before letting applicant do the work
 services:
-  app:
-    build: .
-    ports:
-      - "8080:8080"
-    environment:
-      # Reach the other services by their compose network names, not localhost.
-      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/urlshortener?createDatabaseIfNotExist=true&serverTimezone=UTC"
-      ES_URIS: "http://elasticsearch:9200"
-    depends_on:
-      mysql:
-        condition: service_healthy
-      elasticsearch:
-        condition: service_healthy
 
   mysql:
     image: mysql:8.4
@@ -21,11 +8,6 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: urlshortener
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
 
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.18.8
@@ -35,8 +17,3 @@ services:
       - discovery.type=single-node
       - xpack.security.enabled=false
       - ES_JAVA_OPTS=-Xms512m -Xmx512m
-    healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:9200 >/dev/null || exit 1"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
