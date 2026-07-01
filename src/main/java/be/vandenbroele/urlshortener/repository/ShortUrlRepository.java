@@ -1,11 +1,10 @@
 package be.vandenbroele.urlshortener.repository;
 
 import be.vandenbroele.urlshortener.model.ShortUrl;
-import org.springframework.data.jpa.repository.JpaRepository;
-
 import java.util.Optional;
+import org.springframework.data.repository.Repository;
 
-public interface ShortUrlRepository extends JpaRepository<ShortUrl, Long> {
+public interface ShortUrlRepository extends Repository<ShortUrl, Long> {
 
     Optional<ShortUrl> findByShortCode(String shortCode);
 
