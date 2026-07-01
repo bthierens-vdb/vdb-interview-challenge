@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Shortener</title>
+    <style>
+        :root { --bg: #f5f6f8; --card: #fff; --line: #e3e6ea; --accent: #2f6fed; --muted: #6b7280; }
+        * { box-sizing: border-box; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: #1f2430; margin: 0; padding: 2rem 1rem; }
+        main { max-width: 860px; margin: 0 auto; }
+        h1 { margin: 0 0 .25rem; }
+        p.sub { margin: 0 0 1.5rem; color: var(--muted); }
+        .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1.25rem; margin-bottom: 1.5rem; }
+        form { display: flex; gap: .5rem; }
+        input[type=url] { flex: 1; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: 8px; font-size: 1rem; }
+        button { padding: .6rem 1rem; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-size: .95rem; cursor: pointer; }
+        button.secondary { background: #eef1f5; color: #1f2430; }
+        button.danger { background: #fbe9e9; color: #b42318; }
+        button:hover { filter: brightness(.97); }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: .6rem .5rem; border-bottom: 1px solid var(--line); font-size: .92rem; vertical-align: top; }
+        th { color: var(--muted); font-weight: 600; }
+        td.original { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        a { color: var(--accent); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .actions { display: flex; gap: .4rem; }
+        .empty, #error { color: var(--muted); padding: .75rem .5rem; }
+        #error { color: #b42318; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>URL Shortener</h1>
+    <p class="sub">Paste a link, get a short one.</p>
+
+    <div class="card">
+        <form id="createForm">
+            <input type="url" id="originalUrl" placeholder="https://example.com/some/long/path" required>
+            <button type="submit">Shorten</button>
+        </form>
+        <div id="error"></div>
+    </div>
+
+    <div class="card">
+        <table>
+            <thead>
+            <tr>
+                <th>Short link</th>
+                <th>Original</th>
+                <th>Clicks</th>
+                <th>Created</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden>No shortened URLs yet.</div>
+    </div>
+</main>
+
+<script>
+    const API = "/api/urls";
+    const rows = document.getElementById("rows");
+    const empty = document.getElementById("empty");
+    const errorBox = document.getElementById("error");
+
+    async function api(method, path = "", body) {
+        const res = await fetch(API + path, {
+            method,
+            headers: body ? { "Content-Type": "application/json" } : undefined,
+            body: body ? JSON.stringify(body) : undefined,
+        });
+        if (res.status === 204) return null;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || data.error || res.statusText);
+        return data;
+    }
+
+    function fmtDate(iso) {
+        return iso ? new Date(iso).toLocaleString() : "";
+    }
+
+    function render(list) {
+        rows.innerHTML = "";
+        empty.hidden = list.length > 0;
+        for (const u of list) {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td><a href="${u.shortUrl}" target="_blank" rel="noopener">/${u.shortCode}</a></td>
+                <td class="original" title="${u.originalUrl}"><a href="${u.originalUrl}" target="_blank" rel="noopener">${u.originalUrl}</a></td>
+                <td>${u.clickCount}</td>
+                <td>${fmtDate(u.createdAt)}</td>
+                <td class="actions">
+                    <button class="secondary" data-edit="${u.id}" data-url="${encodeURIComponent(u.originalUrl)}">Edit</button>
+                    <button class="danger" data-delete="${u.id}">Delete</button>
+                </td>`;
+            rows.appendChild(tr);
+        }
+    }
+
+    async function load() {
+        try {
+            render(await api("GET"));
+        } catch (e) {
+            showError(e.message);
+        }
+    }
+
+    function showError(msg) {
+        errorBox.textContent = msg || "";
+    }
+
+    document.getElementById("createForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        showError("");
+        const input = document.getElementById("originalUrl");
+        try {
+            await api("POST", "", { originalUrl: input.value.trim() });
+            input.value = "";
+            await load();
+        } catch (err) {
+            showError(err.message);
+        }
+    });
+
+    rows.addEventListener("click", async (e) => {
+        const editId = e.target.getAttribute("data-edit");
+        const deleteId = e.target.getAttribute("data-delete");
+        try {
+            if (editId) {
+                const current = decodeURIComponent(e.target.getAttribute("data-url"));
+                const next = prompt("New target URL:", current);
+                if (next && next.trim() && next.trim() !== current) {
+                    await api("PUT", "/" + editId, { originalUrl: next.trim() });
+                    await load();
+                }
+            } else if (deleteId) {
+                if (confirm("Delete this short URL?")) {
+                    await api("DELETE", "/" + deleteId);
+                    await load();
+                }
+            }
+        } catch (err) {
+            showError(err.message);
+        }
+    });
+
+    load();
+</script>
+</body>
+</html>
